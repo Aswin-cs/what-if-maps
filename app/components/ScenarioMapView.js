@@ -58,7 +58,7 @@ export default function ScenarioMapView({ scenarioId = null, isLatestMode = fals
   const [nodes, setNodes] = useState(isLatestMode ? transformNodePositions(contextNodes || []) : []);
   const [edges, setEdges] = useState(isLatestMode ? contextEdges || [] : []);
   const [recommendation, setRecommendation] = useState(isLatestMode ? contextAdvice || null : null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [scenarioPrompt, setScenarioPrompt] = useState(isLatestMode ? contextUserPrompt || '' : '');
   const [isAdviceOpen, setIsAdviceOpen] = useState(true);
@@ -404,8 +404,8 @@ export default function ScenarioMapView({ scenarioId = null, isLatestMode = fals
   };
 
   /* ══════════════════════════════════════════════ */
-  if (status === 'loading' || loading || loadError) {
-    return isLatestMode ? <HiLoader isUnauth={status === 'unauthenticated'} /> : <MapLoader loadError={loadError} />;
+  if (loadError) {
+    return <MapLoader loadError={loadError} />;
   }
 
   /* ══════════════════════════════════════════════ */
