@@ -98,7 +98,7 @@ export default function ScenarioMapView({ scenarioId = null, isLatestMode = fals
         setLoading(true);
         setLoadError(null);
 
-        if (!isLatestMode && scenarioId) {
+        if (!isLatestMode && scenarioId && scenarioId !== 'undefined' && scenarioId !== 'null') {
           // Specific scenario by ID
           const res = await fetch(`/api/history/specific/${scenarioId}`);
           const data = await res.json();

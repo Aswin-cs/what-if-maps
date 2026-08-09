@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import connectDb from "@/lib/connectDb";
 import UserHistory from "@/models/UserHistory";
+import SavedDecision from "@/models/SavedDecision";
 
 export async function GET(req, { params }) {
   try {
@@ -15,11 +16,12 @@ export async function GET(req, { params }) {
       );
     }
 
-    const { object_id } = await params;
+    const resolvedParams = await (params instanceof Promise ? params : Promise.resolve(params || {}));
+    const object_id = resolvedParams?.object_id;
 
-    if (!object_id) {
+    if (!object_id || object_id === "undefined" || object_id === "null") {
       return NextResponse.json(
-        { success: false, error: "object_id is required." },
+        { success: false, error: "Valid object_id is required." },
         { status: 400 }
       );
     }
@@ -36,16 +38,35 @@ export async function GET(req, { params }) {
 
     const userDoc = await UserHistory.findOne({ email: userEmail });
 
-    if (!userDoc || !userDoc.history) {
+    if (!userDoc || !userDoc.history || userDoc.history.length === 0) {
       return NextResponse.json(
         { success: false, error: "No history found." },
         { status: 404 }
       );
     }
 
-    const historyItem = userDoc.history.find(
-      (item) => item._id.toString() === object_id
+    // 1. Primary lookup: direct history item _id match
+    let historyItem = userDoc.history.find(
+      (item) => item._id && item._id.toString() === object_id.toString()
     );
+
+    // 2. Fallback lookup: match by SavedDecision obj_id or subdocument _id
+    if (!historyItem) {
+      const savedDoc = await SavedDecision.findOne({ email: userEmail });
+      if (savedDoc && savedDoc.savedDecisions) {
+        const matchingDecision = savedDoc.savedDecisions.find(
+          (d) =>
+            (d._id && d._id.toString() === object_id.toString()) ||
+            (d.obj_id && d.obj_id.toString() === object_id.toString())
+        );
+
+        if (matchingDecision && matchingDecision.obj_id) {
+          historyItem = userDoc.history.find(
+            (item) => item._id && item._id.toString() === matchingDecision.obj_id.toString()
+          );
+        }
+      }
+    }
 
     if (!historyItem) {
       return NextResponse.json(
@@ -72,3 +93,4 @@ export async function GET(req, { params }) {
     );
   }
 }
+
