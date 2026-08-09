@@ -36,23 +36,35 @@ export async function GET(req, { params }) {
 
     await connectDb();
 
-    const userDoc = await UserHistory.findOne({ email: userEmail });
+    let historyItem = null;
 
-    if (!userDoc || !userDoc.history || userDoc.history.length === 0) {
-      return NextResponse.json(
-        { success: false, error: "No history found." },
-        { status: 404 }
+    // 1. Lookup in current user's history
+    const userDoc = await UserHistory.findOne({ email: userEmail });
+    if (userDoc && userDoc.history) {
+      historyItem = userDoc.history.find(
+        (item) => item._id && item._id.toString() === object_id.toString()
       );
     }
 
-    // 1. Primary lookup: direct history item _id match
-    let historyItem = userDoc.history.find(
-      (item) => item._id && item._id.toString() === object_id.toString()
-    );
-
-    // 2. Fallback lookup: match by SavedDecision obj_id or subdocument _id
+    // 2. Global lookup by scenario _id (supports shared scenario links)
     if (!historyItem) {
-      const savedDoc = await SavedDecision.findOne({ email: userEmail });
+      const globalDoc = await UserHistory.findOne({ "history._id": object_id });
+      if (globalDoc && globalDoc.history) {
+        historyItem = globalDoc.history.find(
+          (item) => item._id && item._id.toString() === object_id.toString()
+        );
+      }
+    }
+
+    // 3. Fallback lookup: match by SavedDecision obj_id or subdocument _id
+    if (!historyItem) {
+      const savedDoc = await SavedDecision.findOne({
+        $or: [
+          { "savedDecisions._id": object_id },
+          { "savedDecisions.obj_id": object_id },
+        ],
+      });
+
       if (savedDoc && savedDoc.savedDecisions) {
         const matchingDecision = savedDoc.savedDecisions.find(
           (d) =>
@@ -61,9 +73,12 @@ export async function GET(req, { params }) {
         );
 
         if (matchingDecision && matchingDecision.obj_id) {
-          historyItem = userDoc.history.find(
-            (item) => item._id && item._id.toString() === matchingDecision.obj_id.toString()
-          );
+          const parentDoc = await UserHistory.findOne({ "history._id": matchingDecision.obj_id });
+          if (parentDoc && parentDoc.history) {
+            historyItem = parentDoc.history.find(
+              (item) => item._id && item._id.toString() === matchingDecision.obj_id.toString()
+            );
+          }
         }
       }
     }
@@ -93,4 +108,5 @@ export async function GET(req, { params }) {
     );
   }
 }
+
 
