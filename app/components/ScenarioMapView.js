@@ -166,7 +166,7 @@ export default function ScenarioMapView({ scenarioId = null, isLatestMode = fals
     }
 
     loadScenarioData();
-  }, [status, scenarioId, isLatestMode, contextNodes, contextEdges, contextAdvice, contextUserPrompt, setCurrentHistoryId, setContextNodes, setContextEdges, setContextUserPrompt, setContextFlowData]);
+  }, [status, scenarioId, isLatestMode]);
 
   /* ─── Fetch saved decision for current scenario ─── */
   useEffect(() => {
